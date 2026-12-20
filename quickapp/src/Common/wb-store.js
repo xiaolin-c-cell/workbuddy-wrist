@@ -21,8 +21,7 @@ export const DEMO_QUESTIONS = [
     title: '这份周报要压缩到 300 字吗？',
     options: [
       { label: '压缩', desc: '保留 3 个要点' },
-      { label: '不改', desc: '保持原文' },
-      { label: '自己做主', desc: '用键盘输入' }
+      { label: '不改', desc: '保持原文' }
     ],
     allowFree: true
   }
