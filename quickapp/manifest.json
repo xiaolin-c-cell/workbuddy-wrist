@@ -1,0 +1,27 @@
+{
+  "package": "com.workbuddy.wrist",
+  "name": "WorkBuddy",
+  "versionName": "0.1.0",
+  "versionCode": 1,
+  "icon": "/Common/icon.png",
+  "minAPILevel": 1,
+  "deviceTypeList": ["watch"],
+  "features": [
+    { "name": "system.file" }
+  ],
+  "config": {
+    "logLevel": "debug",
+    "designWidth": 212
+  },
+  "router": {
+    "entry": "Index",
+    "pages": {
+      "Index": {
+        "component": "index"
+      }
+    }
+  },
+  "display": {
+    "backgroundColor": "#0b1020"
+  }
+}

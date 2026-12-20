@@ -1,0 +1,82 @@
+<!--
+  wb-keyboard.ux — 自绘 T9 键盘组件（独立 HTML 版 3x4 键位）。
+  用手环 10 的 212 设计像素宽度。
+-->
+<template>
+  <div class="wbkb">
+    <div class="wbkb-preview">
+      <text class="wbkb-buf">{{ buffer || '输入…' }}</text>
+    </div>
+    <div class="wbkb-grid">
+      <div class="wbkb-row" for="{{ keys }}">
+        <div class="wbkb-key {{ $item.wide ? 'wide' : '' }}" onclick="onKey('{{ $item.k }}')">
+          <text class="wbkb-key-t">{{ $item.t }}</text>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import { KEYS, appendChar } from './wb-keyboard.js'
+
+export default {
+  data: {
+    buffer: ''
+  },
+  private: {
+    keys: KEYS
+  },
+  onKey (k) {
+    this.buffer = appendChar(this.buffer, k)
+    this.$emit('change', { value: this.buffer })
+  },
+  clear () {
+    this.buffer = ''
+    this.$emit('change', { value: '' })
+  }
+}
+</script>
+
+<style>
+.wbkb {
+  flex-direction: column;
+  width: 212px;
+}
+.wbkb-preview {
+  height: 26px;
+  padding: 2px 8px;
+  background-color: #1b2340;
+  border-radius: 6px;
+  margin-bottom: 4px;
+}
+.wbkb-buf {
+  font-size: 12px;
+  color: #ffffff;
+}
+.wbkb-grid {
+  flex-direction: column;
+}
+.wbkb-row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.wbkb-key {
+  width: 66px;
+  height: 30px;
+  margin-bottom: 3px;
+  border-radius: 6px;
+  background-color: #2a3358;
+  justify-content: center;
+  align-items: center;
+}
+.wbkb-key.wide {
+  width: 136px;
+}
+.wbkb-key-t {
+  font-size: 13px;
+  color: #ffffff;
+  text-align: center;
+}
+</style>

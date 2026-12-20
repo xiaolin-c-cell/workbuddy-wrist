@@ -1,0 +1,33 @@
+# wb_bridge — WorkBuddy 腕上桥接模块（第二步：文件邮箱 + 定时轮询 + 通知）
+#
+# 职责：周期轮询快应用写入的邮箱文件（JSON/文本），一旦发现“新事件”就用
+# ctx->notify 弹/发系统通知；通知失败时仍然把事件留在私有目录（KV 式），
+# 供快应用下次启动读取。
+#
+# 邮箱目录候选（按顺序探测，第一个存在且可读的生效；路径由运行期日志确认）：
+#   1. /data/app/com.workbuddy.wrist/files/wb_inbox.txt   （Band 10 Pro 风格）
+#   2. /data/quickapp/app/com.workbuddy.wrist/files/wb_inbox.txt （Band 11 风格）
+#   3. 模块私有: /data/canopus/m.wb_bridge/wb_inbox.txt     （相对路径 "wb_inbox.txt"）
+#
+# 真机第一步真机验证（重要）：装上后看 wb_bridge 日志会打印探测到的路径，
+# 把实际路径/租约写回快应用的 `internal://files` 落盘位置即可。
+schema = 1
+
+[module]
+id = "wb_bridge"
+version = "0.1.0"
+version_code = 1
+kind = "target"
+language = "c"
+lifecycle = "removable"
+canopus_abi = "2"
+description = "WorkBuddy band10 bridge: poll inbox file, notify via ctx->notify"
+
+[build]
+sources = ["src/wb_bridge.c"]
+
+[targets]
+include = [
+  "xiaomi-band-10-3.1.28",
+  "xiaomi-band-10-3.1.33",
+]

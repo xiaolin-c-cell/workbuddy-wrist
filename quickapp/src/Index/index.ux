@@ -1,0 +1,252 @@
+<!--
+  index.ux — WorkBuddy 腕上主页面（小米手环 10，212×520 DP，designWidth 212）。
+
+  页面结构（从上到下）：
+    1. 用量卡：套餐名 / 积分进度条 / 剩余 / 重置日
+    2. AskUser 卡：询问标题 + 下方选项（或“自己做主”打开自绘键盘）
+    3. 自绘 T9 键盘（输入区，点“自己做主”后显示）
+    4. 底部「发送」按钮：**要点两下**才真正发送（第一次进入待确认，3 秒内有效）
+
+  逻辑全部收在 Common/wb-flow.js 的状态机里，页面只喂事件。
+-->
+<template>
+  <div class="page">
+    <!-- 1. 用量卡 -->
+    <div class="card usage">
+      <text class="usage-title">{{ usage.plan }} · WorkBuddy 用量</text>
+      <div class="bar"><div class="bar-fill" style="width: {{ pct }}%"></div></div>
+      <text class="usage-line">{{ usageLine }}</text>
+      <text class="usage-sub">剩余 {{ remain }} 积分 · {{ usage.resetAt }} 重置</text>
+    </div>
+
+    <!-- 2. AskUser 卡 -->
+    <div class="card ask" if="{{ q }}">
+      <text class="ask-title">{{ q.title }}</text>
+      <div class="opt" for="{{ q.options }}" onclick="pickOption($idx)">
+        <div class="opt-dot {{ picked === $idx ? 'on' : '' }}"></div>
+        <div class="opt-body">
+          <text class="opt-label">{{ $item.label }}</text>
+          <text class="opt-desc" if="{{ $item.desc }}">{{ $item.desc }}</text>
+        </div>
+      </div>
+      <div class="opt" if="{{ q.allowFree }}" onclick="openKeyboard">
+        <div class="opt-dot {{ keyboard ? 'on' : '' }}"></div>
+        <div class="opt-body">
+          <text class="opt-label">自己做主</text>
+          <text class="opt-desc">用键盘输入</text>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. 自绘键盘（输入区） -->
+    <div class="card kb" if="{{ keyboard }}">
+      <text class="kb-label">输入你的选项</text>
+      <wb-keyboard onchange="onKbChange"></wb-keyboard>
+    </div>
+
+    <!-- 4. 底部发送（要点两下） -->
+    <div class="send {{ armed ? 'armed' : '' }} {{ canSend ? '' : 'dis' }}" onclick="tapSend">
+      <text class="send-t">{{ sendLabel }}</text>
+    </div>
+
+    <text class="hint" if="{{ hint }}">{{ hint }}</text>
+  </div>
+</template>
+
+<script>
+import wbKeyboard from '../Common/wb-keyboard.ux'
+import { writeInbox } from '../Common/wb-fs.js'
+import { DEMO_USAGE, DEMO_QUESTIONS, usageLine, remaining } from '../Common/wb-store.js'
+import { createFlow } from '../Common/wb-flow.js'
+
+export default {
+  components: { wbKeyboard },
+  data: {
+    usage: DEMO_USAGE,
+    q: DEMO_QUESTIONS[0],
+    picked: -1,
+    keyboard: false,
+    kbText: '',
+    armed: false,
+    hint: '',
+    pct: 0,
+    usageLine: '',
+    remain: 0,
+    canSend: false,
+    sendLabel: '发送（先选一个）'
+  },
+  private: {
+    flow: null
+  },
+  onInit () {
+    var that = this
+    this.flow = createFlow()
+    this.flow.on('change', function (v) {
+      that.picked = v.picked
+      that.armed = v.armed
+      that.canSend = v.canSend
+      that.sendLabel = v.label
+    })
+    this.flow.on('onTimeout', function () {
+      that.hint = '已超时，请重新点发送'
+    })
+    this.flow.on('onCommit', function (ans) {
+      that.commit(ans)
+    })
+    this.usage = DEMO_USAGE
+    this.q = DEMO_QUESTIONS[0]
+    this.pct = Math.round((this.usage.credits / this.usage.total) * 100)
+    this.usageLine = usageLine(this.usage)
+    this.remain = remaining(this.usage)
+  },
+  onHide () {
+    if (this.flow) this.flow.disarm()
+  },
+  onDestroy () {
+    if (this.flow) this.flow.disarm()
+  },
+  pickOption (idx) {
+    this.keyboard = false
+    this.hint = ''
+    this.flow.pick(idx)
+  },
+  openKeyboard () {
+    this.keyboard = true
+    this.hint = ''
+    if (this.flow.state.picked !== -2) {
+      this.flow.setText('')
+    }
+  },
+  onKbChange (e) {
+    this.flow.setText(e && e.value ? e.value : '')
+    this.kbText = this.flow.state.kbText
+  },
+  tapSend () {
+    this.hint = ''
+    var r = this.flow.tapSend()
+    if (r.action === 'blocked') {
+      this.hint = '先选一个选项，或输入文字'
+    } else if (r.action === 'armed') {
+      this.hint = '再点一次发送，3 秒内有效'
+    }
+  },
+  commit (ans) {
+    var that = this
+    var answer = ans.picked === -2
+      ? ('自由输入：' + (ans.text || ''))
+      : this.q.options[ans.picked].label
+    var title = 'WorkBuddy 回复：' + (this.q ? this.q.title : '')
+    var body = '选择：' + answer
+    this.hint = '发送中…'
+    writeInbox(title, body).then(function (ok) {
+      that.hint = ok ? ('已发送：' + answer) : '发送失败（邮箱不可写）'
+      if (ok) {
+        that.flow.pick(-1)
+        that.flow.state.kbText = ''
+        that.flow.disarm()
+      }
+    })
+  }
+}
+</script>
+
+<style>
+.page {
+  flex-direction: column;
+  width: 212px;
+  padding: 4px;
+}
+.card {
+  background-color: #141a2e;
+  border-radius: 8px;
+  padding: 6px 8px;
+  margin-bottom: 4px;
+}
+.usage-title {
+  font-size: 11px;
+  color: #9fb0ff;
+  margin-bottom: 3px;
+}
+.bar {
+  height: 6px;
+  background-color: #222b45;
+  border-radius: 3px;
+  margin: 2px 0;
+}
+.bar-fill {
+  height: 6px;
+  background-color: #4c8dff;
+  border-radius: 3px;
+}
+.usage-line {
+  font-size: 11px;
+  color: #ffffff;
+  margin-top: 2px;
+}
+.usage-sub {
+  font-size: 9px;
+  color: #7f8db3;
+}
+.ask-title {
+  font-size: 12px;
+  color: #ffffff;
+  margin-bottom: 3px;
+}
+.opt {
+  flex-direction: row;
+  align-items: center;
+  background-color: #1c2440;
+  border-radius: 6px;
+  padding: 4px 6px;
+  margin: 2px 0;
+}
+.opt-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 5px;
+  background-color: #2e3a60;
+  margin-right: 5px;
+}
+.opt-dot.on {
+  background-color: #4c8dff;
+}
+.opt-body {
+  flex-direction: column;
+}
+.opt-label {
+  font-size: 12px;
+  color: #ffffff;
+}
+.opt-desc {
+  font-size: 9px;
+  color: #7f8db3;
+}
+.kb-label {
+  font-size: 10px;
+  color: #9fb0ff;
+  margin-bottom: 2px;
+}
+.send {
+  height: 34px;
+  border-radius: 8px;
+  background-color: #2a3358;
+  justify-content: center;
+  align-items: center;
+  margin-top: 2px;
+}
+.send.armed {
+  background-color: #e0a020;
+}
+.send.dis {
+  background-color: #1b2238;
+}
+.send-t {
+  font-size: 12px;
+  color: #ffffff;
+}
+.hint {
+  font-size: 9px;
+  color: #7f8db3;
+  margin-top: 2px;
+}
+</style>
